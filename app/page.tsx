@@ -26,6 +26,7 @@ function cosineSimilarity(a: number[], b: number[]) {
 export default function Home() {
   const [title, setTitle] = useState("Knowledge base");
   const [documentText, setDocumentText] = useState("");
+  const [uploadedFiles, setUploadedFiles] = useState<File[]>([]);
   const [chunks, setChunks] = useState<IndexChunk[]>([]);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -57,14 +58,7 @@ export default function Home() {
       return;
     }
 
-    const textParts = await Promise.all(
-      files.map(async (file) => {
-        const text = await file.text();
-        return `\n\n# ${file.name}\n\n${text}`;
-      })
-    );
-
-    setDocumentText((current) => `${current}\n${textParts.join("\n")}`.trim());
+    setUploadedFiles(files);
     if (files[0]?.name) {
       setTitle(files.length === 1 ? files[0].name : `${files.length} uploaded files`);
     }
@@ -75,16 +69,26 @@ export default function Home() {
     setIsIndexing(true);
 
     try {
-      const response = await fetch("/api/ingest", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          source: title || "Knowledge base",
-          text: documentText
-        })
-      });
+      const response = await (async () => {
+        if (uploadedFiles.length) {
+          const form = new FormData();
+          for (const file of uploadedFiles) {
+            form.append("files", file, file.name);
+          }
+          return fetch("/api/ingest", { method: "POST", body: form });
+        }
+
+        return fetch("/api/ingest", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({
+            source: title || "Knowledge base",
+            text: documentText
+          })
+        });
+      })();
 
       const data = (await response.json()) as IngestResponse;
       if (!response.ok || !data.chunks) {
@@ -93,6 +97,7 @@ export default function Home() {
 
       setChunks(data.chunks);
       window.localStorage.setItem(INDEX_KEY, JSON.stringify(data.chunks));
+      setUploadedFiles([]);
       setMessages([
         {
           role: "assistant",
@@ -248,6 +253,13 @@ export default function Home() {
             <input type="file" accept=".txt,.md,text/plain,text/markdown" multiple onChange={handleFileUpload} />
           </label>
 
+          {uploadedFiles.length ? (
+            <div className="muted" style={{ fontSize: 13, lineHeight: 1.4 }}>
+              Selected {uploadedFiles.length} file{uploadedFiles.length === 1 ? "" : "s"}:{" "}
+              {uploadedFiles.map((file) => file.name).join(", ")}
+            </div>
+          ) : null}
+
           <label className="field">
             <span>Document text</span>
             <textarea
@@ -260,7 +272,11 @@ export default function Home() {
           {error ? <div className="error">{error}</div> : null}
 
           <div className="actions">
-            <button className="btn" onClick={ingestDocument} disabled={isIndexing || documentText.trim().length < 20}>
+            <button
+              className="btn"
+              onClick={ingestDocument}
+              disabled={isIndexing || (!uploadedFiles.length && documentText.trim().length < 20)}
+            >
               {isIndexing ? "Indexing..." : "Index"}
             </button>
             <button className="btn secondary" onClick={clearIndex} disabled={!chunks.length || isIndexing || isAnswering}>

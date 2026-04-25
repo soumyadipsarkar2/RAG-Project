@@ -12,6 +12,60 @@ const requestSchema = z.object({
 
 export async function POST(request: Request) {
   try {
+    const contentType = request.headers.get("content-type") ?? "";
+
+    if (contentType.includes("multipart/form-data")) {
+      const form = await request.formData();
+      const files = form.getAll("files").filter((value): value is File => value instanceof File);
+
+      if (!files.length) {
+        return NextResponse.json({ error: "No files uploaded." }, { status: 400 });
+      }
+
+      const filePayloads = await Promise.all(
+        files.map(async (file) => ({
+          source: (file.name || "Untitled").slice(0, 120),
+          text: (await file.text()).trim()
+        }))
+      );
+
+      const perChunkSource: string[] = [];
+      const allChunks: string[] = [];
+
+      for (const payload of filePayloads) {
+        if (payload.text.length < 20) {
+          continue;
+        }
+        const chunks = chunkText(payload.text);
+        for (const chunk of chunks) {
+          allChunks.push(chunk);
+          perChunkSource.push(payload.source);
+        }
+      }
+
+      if (!allChunks.length) {
+        return NextResponse.json(
+          { error: "Uploaded files did not contain enough text to index." },
+          { status: 400 }
+        );
+      }
+
+      const client = getOpenAIClient();
+      const embeddings = await client.embeddings.create({
+        model: embeddingModel,
+        input: allChunks
+      });
+
+      return NextResponse.json({
+        chunks: allChunks.map((text, index) => ({
+          id: index + 1,
+          source: perChunkSource[index],
+          text,
+          embedding: embeddings.data[index].embedding
+        }))
+      });
+    }
+
     const body = requestSchema.parse(await request.json());
     const chunks = chunkText(body.text);
 
