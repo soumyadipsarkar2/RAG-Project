@@ -27,6 +27,7 @@ Add your OpenAI API key to `.env.local`, then open `http://localhost:3000`.
 1. Push this project to GitHub.
 2. Import the GitHub repo in Vercel.
 3. Add the environment variable `OPENAI_API_KEY`.
+4. (Optional) Add the environment variable `ANTHROPIC_API_KEY` to enable Claude answers.
 4. Deploy.
 
 ## Production Upgrade Ideas

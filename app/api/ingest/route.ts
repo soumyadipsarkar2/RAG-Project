@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { chunkText } from "@/lib/chunk";
-import { embeddingModel, getOpenAIClient } from "@/lib/openai";
+import { embeddingModel, getOpenAIClient } from "@/lib/llm";
 
 export const runtime = "nodejs";
 

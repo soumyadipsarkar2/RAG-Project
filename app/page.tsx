@@ -4,6 +4,7 @@ import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import type { ChatMessage, IndexChunk, IngestResponse } from "@/lib/types";
 
 const INDEX_KEY = "rag-starter-index";
+const PROVIDER_KEY = "rag-starter-provider";
 
 function cosineSimilarity(a: number[], b: number[]) {
   let dot = 0;
@@ -30,6 +31,7 @@ export default function Home() {
   const [chunks, setChunks] = useState<IndexChunk[]>([]);
   const [question, setQuestion] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [provider, setProvider] = useState<"openai" | "claude">("openai");
   const [isIndexing, setIsIndexing] = useState(false);
   const [isAnswering, setIsAnswering] = useState(false);
   const [error, setError] = useState("");
@@ -45,6 +47,13 @@ export default function Home() {
       setChunks(parsed);
     } catch {
       window.localStorage.removeItem(INDEX_KEY);
+    }
+  }, []);
+
+  useEffect(() => {
+    const saved = window.localStorage.getItem(PROVIDER_KEY);
+    if (saved === "claude" || saved === "openai") {
+      setProvider(saved);
     }
   }, []);
 
@@ -169,7 +178,8 @@ export default function Home() {
         },
         body: JSON.stringify({
           question: trimmedQuestion,
-          contexts: matches
+          contexts: matches,
+          provider
         })
       });
 
@@ -213,6 +223,20 @@ export default function Home() {
           </div>
         </div>
         <div className="status">
+          <label className="field" style={{ minWidth: 180 }}>
+            <span>Answer model</span>
+            <select
+              value={provider}
+              onChange={(event) => {
+                const next = event.target.value === "claude" ? "claude" : "openai";
+                setProvider(next);
+                window.localStorage.setItem(PROVIDER_KEY, next);
+              }}
+            >
+              <option value="openai">OpenAI</option>
+              <option value="claude">Claude</option>
+            </select>
+          </label>
           <div className="stat">
             <strong>{chunks.length}</strong>
             <span>Chunks</span>
